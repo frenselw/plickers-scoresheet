@@ -3,8 +3,9 @@ body {
     background-color: #f0f2f5;
     color: #333;
     display: flex;
-    justify-content: center;
-    align-items: flex-start;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
     min-height: 100vh;
     margin: 0;
     padding: 20px;
@@ -76,10 +77,23 @@ h1 {
 }
 
 #result-container {
-    margin-top: 40px;
+    margin-top: 0;
     text-align: left;
-    min-height: 50px;
     animation: fadeIn 0.5s ease-in-out;
+}
+
+#result-container:not(:empty) {
+    margin-top: 40px;
+    min-height: 50px;
+}
+
+.site-footer {
+    align-self: center;
+    margin-top: 34px;
+    color: #8aa5cf;
+    font-size: 0.95em;
+    line-height: 1.7;
+    text-align: center;
 }
 
 .tabs-nav {
@@ -519,6 +533,11 @@ h1 {
     .container {
         padding: 20px;
         margin: 10px;
+    }
+
+    .site-footer {
+        margin-top: 22px;
+        font-size: 0.85em;
     }
     
     .stats-container {
