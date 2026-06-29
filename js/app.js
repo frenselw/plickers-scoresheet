@@ -33,6 +33,35 @@ function getColumnStates(tabIndex) {
     return tabColumnStates[tabIndex];
 }
 
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[char]));
+}
+
+function getFileKey(file) {
+    return `${file.name}:${file.size}:${file.lastModified}`;
+}
+
+function escapeSpreadsheetFormula(value) {
+    if (typeof value !== 'string') return value;
+    return /^[\s]*[=+\-@]/.test(value) ? `'${value}` : value;
+}
+
+function formatClipboardCell(value) {
+    return escapeSpreadsheetFormula(String(value ?? '').replace(/[\t\r\n]+/g, ' '));
+}
+
+function safeFileName(value) {
+    return String(value || 'Plickers')
+        .replace(/[\x00-\x1f\x7f-\x9f<>:"/\\|?*\u202a-\u202e]/g, '_')
+        .slice(0, 120);
+}
+
 // 初始化事件監聽器
 function initializeEventListeners() {
     uploadBtn.addEventListener('click', () => fileInput.click());
@@ -115,14 +144,15 @@ async function addFilesIncrementally(files) {
     // 處理每個檔案
     for (let i = 0; i < files.length; i++) {
         const file = files[i];
+        const fileKey = getFileKey(file);
         
         // 檢查是否已載入過此檔案
-        if (loadedFiles.has(file.name)) {
+        if (loadedFiles.has(fileKey)) {
             displayMessage(`檔案 "${file.name}" 已經載入過，跳過重複檔案`, document.body, 'warning');
             continue;
         }
         
-        loadedFiles.add(file.name);
+        loadedFiles.add(fileKey);
         newFilesAdded = true;
         currentTabIndex++;
         
@@ -156,7 +186,7 @@ async function addFilesIncrementally(files) {
             processedData[currentTabIndex] = null;
             displayMessage(error.message, tabPanel, 'error');
             tabButton.classList.add('error-tab');
-            loadedFiles.delete(file.name); // 移除失敗的檔案記錄
+            loadedFiles.delete(fileKey); // 移除失敗的檔案記錄
         }
     }
     
@@ -361,7 +391,7 @@ function displayFileResult(data, panelElement, tabIndex, fileName) {
         <div class="stats-container">
             <div class="stat-card">
                 <h3>檔案名稱</h3>
-                <p class="value" style="font-size: 1em;">${fileName}</p>
+                <p class="value" style="font-size: 1em;">${escapeHtml(fileName)}</p>
             </div>
             <div class="stat-card">
                 <h3>學生人數</h3>
@@ -565,7 +595,7 @@ function generateTableRow(student, tabIndex) {
         if (columnStates.correct) cells.push(student.correct);
     }
     
-    return cells.map(cell => `<td>${cell}</td>`).join('');
+    return cells.map(cell => `<td>${escapeHtml(cell)}</td>`).join('');
 }
 
 // 更新表格內容
@@ -692,7 +722,7 @@ function setupFileActionButtons(panelElement, tabIndex, data, fileName) {
                 if (columnStates.answered) cells.push(student.answered);
                 if (columnStates.score) cells.push(student.score);
                 if (columnStates.correct) cells.push(student.correct);
-                return cells.join('\t');
+                return cells.map(formatClipboardCell).join('\t');
             }).join('\n');
             
             const text = `${header}\n${dataRows}`;
@@ -798,7 +828,7 @@ function setupAggregatedActionButtons(panelElement, data) {
                 }
                 if (columnStates.correct) cells.push(student.totalCorrect);
                 cells.push(student.fileCount);
-                return cells.join('\t');
+                return cells.map(formatClipboardCell).join('\t');
             }).join('\n');
             
             const text = `${header}\n${dataRows}`;
@@ -869,7 +899,7 @@ function exportAggregatedToExcel(data) {
             }
             if (columnStates.correct) row.push(student.totalCorrect);
             row.push(student.fileCount);
-            wsData.push(row);
+            wsData.push(row.map(escapeSpreadsheetFormula));
         });
         
         // 創建工作簿
@@ -921,7 +951,7 @@ function exportToExcel(data, fileName, tabIndex) {
             if (columnStates.answered) row.push(student.answered);
             if (columnStates.score) row.push(student.score);
             if (columnStates.correct) row.push(student.correct);
-            wsData.push(row);
+            wsData.push(row.map(escapeSpreadsheetFormula));
         });
         
         // 創建工作簿
@@ -942,7 +972,7 @@ function exportToExcel(data, fileName, tabIndex) {
         
         // 下載檔案
         const timestamp = new Date().toISOString().slice(0, 19).replace(/[:-]/g, '');
-        const exportFileName = `${fileName}_${timestamp}.xlsx`;
+        const exportFileName = `${safeFileName(fileName)}_${timestamp}.xlsx`;
         XLSX.writeFile(wb, exportFileName);
         
         displayMessage(`Excel 檔案已成功導出: ${exportFileName}`, document.body, 'success');
